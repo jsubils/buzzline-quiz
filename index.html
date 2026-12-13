@@ -136,6 +136,7 @@ textarea{resize:vertical}
 <section class="view" id="v-edit">
   <div class="top" style="max-width:1000px;width:100%;margin:0 auto 16px">
     <h2 class="grow" style="margin:0">Your questions</h2>
+    <button class="ghost small" id="e-share">Share link</button>
     <button class="ghost small" id="e-io">Import / export</button>
     <button class="ghost small" id="e-sample">Load sample quiz</button>
     <button class="small" id="e-start">Open game</button>
@@ -189,6 +190,29 @@ textarea{resize:vertical}
     <button id="b-next">Next question</button>
   </div>
 </section>
+
+<div class="modal" id="m-share"><div class="panel">
+  <h3>Share this quiz</h3>
+  <p style="margin:0 0 8px">Send this link to another host. When they open it, the quiz loads in their editor and they can change it. Their changes don't affect your copy.</p>
+  <textarea id="sh-text" rows="4" readonly style="font-family:monospace;font-size:14px"></textarea>
+  <div class="err" id="sh-msg" style="color:#1f7a54"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:8px">
+    <button class="ghost small" style="color:#13243a;border-color:#13243a55" id="sh-close">Close</button>
+    <button class="ghost small" style="color:#13243a;border-color:#13243a55;display:none" id="sh-native">Send…</button>
+    <button class="small" id="sh-copy">Copy link</button>
+  </div>
+</div></div>
+
+<div class="modal" id="m-load"><div class="panel">
+  <h3>Open shared quiz?</h3>
+  <p id="ld-info" style="margin:0 0 8px"></p>
+  <p style="margin:0 0 8px;color:#4a5b70">This replaces the questions saved in this browser. Export them first if you want to keep them.</p>
+  <div class="err" id="ld-err"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:8px">
+    <button class="ghost small" style="color:#13243a;border-color:#13243a55" id="ld-no">Cancel</button>
+    <button class="small" id="ld-yes">Open quiz</button>
+  </div>
+</div></div>
 
 <div class="modal" id="m-io"><div class="panel">
   <h3>Import or export questions</h3>
@@ -300,6 +324,52 @@ $('qlist').addEventListener('click', e => {
 });
 $('e-add').onclick = () => { questions.push({q: '', a: ['', '', '', ''], c: 0, t: 20}); saveQ(); renderEditor(); $('qlist').lastElementChild.querySelector('textarea').focus(); };
 $('e-sample').onclick = () => { questions = JSON.parse(JSON.stringify(SAMPLE)); saveQ(); renderEditor(); };
+function clean(d) {
+  if (!Array.isArray(d) || !d.length) throw 0;
+  return d.slice(0, 200).map(x => ({q: String(x.q || '').slice(0, 300), a: [0, 1, 2, 3].map(j => String((x.a || [])[j] ?? '').slice(0, 120)), c: Math.min(3, Math.max(0, +x.c || 0)), t: Math.min(120, Math.max(5, +x.t || 20))}));
+}
+/* ---- share link: quiz compressed into the link's #hash ---- */
+const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function encodeQuiz(qs) {
+  const bytes = new TextEncoder().encode(JSON.stringify(qs.map(q => ({q: q.q, a: q.a.filter((x, j) => x || j < 2), c: q.c, t: q.t}))));
+  if (window.CompressionStream) {
+    const z = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    return 'z' + b64u(z);
+  }
+  return 'j' + b64u(bytes);
+}
+async function decodeQuiz(code) {
+  let bytes = unb64u(code.slice(1));
+  if (code[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  else if (code[0] !== 'j') throw 0;
+  return clean(JSON.parse(new TextDecoder().decode(bytes)));
+}
+$('e-share').onclick = async () => {
+  const u = joinUrl(); u.hash = 'quiz=' + await encodeQuiz(questions);
+  $('sh-text').value = u.toString(); $('sh-msg').textContent = '';
+  $('sh-native').style.display = navigator.share ? '' : 'none';
+  $('m-share').classList.add('on');
+};
+$('sh-close').onclick = () => $('m-share').classList.remove('on');
+$('sh-copy').onclick = async () => { try { await navigator.clipboard.writeText($('sh-text').value); $('sh-msg').textContent = 'Link copied.'; } catch { $('sh-text').select(); $('sh-msg').textContent = 'Select the link and copy it.'; } };
+$('sh-native').onclick = () => { navigator.share({title: 'Buzzline quiz', url: $('sh-text').value}).catch(() => {}); };
+let pending = null;
+async function checkSharedLink() {
+  const m = location.hash.match(/^#quiz=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    pending = await decodeQuiz(m[1]);
+    $('ld-info').textContent = `This quiz has ${pending.length} question${pending.length === 1 ? '' : 's'}. The first one is: "${pending[0].q}"`;
+    $('ld-err').textContent = ''; $('ld-yes').disabled = false;
+  } catch { pending = null; $('ld-info').textContent = ''; $('ld-err').textContent = 'This link is broken or incomplete. Ask for the link again.'; $('ld-yes').disabled = true; }
+  $('m-load').classList.add('on');
+}
+$('ld-no').onclick = () => $('m-load').classList.remove('on');
+$('ld-yes').onclick = () => { if (!pending) return; questions = pending; saveQ(); $('m-load').classList.remove('on'); renderEditor(); show('v-edit'); };
+checkSharedLink();
+window.addEventListener('hashchange', checkSharedLink);
 $('e-io').onclick = () => { $('io-text').value = JSON.stringify(questions, null, 1); $('io-err').textContent = ''; $('m-io').classList.add('on'); };
 $('io-close').onclick = () => $('m-io').classList.remove('on');
 $('io-copy').onclick = async () => { try { await navigator.clipboard.writeText($('io-text').value); $('io-err').textContent = 'Copied.'; } catch { $('io-text').select(); $('io-err').textContent = 'Select the text and copy it.'; } };
@@ -307,7 +377,7 @@ $('io-import').onclick = () => {
   try {
     const d = JSON.parse($('io-text').value);
     if (!Array.isArray(d)) throw 0;
-    questions = d.map(x => ({q: String(x.q || ''), a: [0, 1, 2, 3].map(j => String((x.a || [])[j] ?? '')), c: Math.min(3, Math.max(0, +x.c || 0)), t: +x.t || 20}));
+    questions = clean(d);
     saveQ(); renderEditor(); $('m-io').classList.remove('on');
   } catch { $('io-err').textContent = 'That text is not a valid quiz.'; }
 };
