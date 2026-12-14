@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="xmas">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buzzline live quiz</title>
 <meta name="description" content="A live quiz game. The host shows questions on a big screen, players join from their phones with a game code and tap their answers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0f2a4a;--bg2:#163a63;--ink:#fff;--muted:#b9c9de;--card:#fff;--cardink:#13243a;
@@ -94,6 +94,28 @@ textarea{resize:vertical}
 .pbtns button .dot{background:#ffffff33;width:54px;height:54px;font-size:30px}
 .big{font-size:clamp(30px,8vw,52px);font-weight:800}
 .result.good{background:var(--d)}.result.bad{background:var(--a)}
+/* ---------- Christmas theme ---------- */
+.xmas{--bg:#0c3b2c;--bg2:#145240;--muted:#cfe3d8;--a:#d62839;--b:#2b8fd6;--c:#d9a21b;--d:#1f9a5a;--accent:#f6c945}
+.xmas body{background:radial-gradient(ellipse at 50% -10%,#1d6b50 0,transparent 60%),var(--bg) fixed}
+.xmas .logo,.xmas h1,.xmas .big{font-family:"Mountains of Christmas",Rubik,cursive;letter-spacing:0}
+.xmas .logo{font-size:clamp(52px,10vw,92px)}
+.xmas .logo span{color:#ff5b5b}
+.xmas .tile,.xmas .pbtns button{box-shadow:inset 0 0 0 3px #ffffff40}
+.xmas .view{padding-top:38px}
+.xm{display:none}.xmas .xm{display:block}
+.edition{color:var(--accent);font-weight:600;font-size:18px;margin-top:-6px}
+.lights{position:fixed;top:0;left:0;right:0;height:26px;pointer-events:none;z-index:6;
+  background:radial-gradient(circle at 50% 70%,var(--b) 5px,transparent 6px) 0 0/48px 26px repeat-x;
+  border-top:2px solid #0a2a1f}
+.lights::before,.lights::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 70%,var(--a) 5px,transparent 6px) 16px 0/48px 26px repeat-x;animation:twinkle 1.6s steps(2) infinite}
+.lights::after{background:radial-gradient(circle at 50% 70%,var(--accent) 5px,transparent 6px) 32px 0/48px 26px repeat-x;animation-delay:.8s}
+@keyframes twinkle{50%{opacity:.35}}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.view{position:relative;z-index:1}
+#snow i{position:absolute;top:-12px;color:#fff;opacity:.8;font-style:normal;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),105vh) rotate(360deg)}}
+.theme-btn{margin-top:22px;font-size:15px;min-height:40px;padding:6px 14px}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
 .status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:999px;font-size:15px;display:none;z-index:9}
 .status.on{display:block}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:8}
@@ -106,11 +128,13 @@ textarea{resize:vertical}
 <!-- HOME -->
 <section class="view center on" id="v-home">
   <div class="logo">Buzz<span>line</span></div>
+  <div class="edition xm">Christmas edition</div>
   <p class="muted">A live quiz. The host shows the questions, everyone answers from their phone.</p>
   <div class="home-btns">
     <button id="go-join">Join a game</button>
     <button class="ghost" id="go-host">Host a game</button>
   </div>
+  <button class="ghost theme-btn" id="theme-btn">Christmas look: on</button>
 </section>
 
 <!-- PLAYER: JOIN -->
@@ -226,6 +250,8 @@ textarea{resize:vertical}
   </div>
 </div></div>
 
+<div class="lights xm" aria-hidden="true"></div>
+<div id="snow" class="xm" aria-hidden="true"></div>
 <div class="status" id="status"></div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -256,6 +282,21 @@ function status(msg, ms) {
   s.textContent = msg; s.classList.add('on');
   if (ms) statusT = setTimeout(() => s.classList.remove('on'), ms);
 }
+
+/* ---------------- Christmas look (saved per browser, on by default) ---------------- */
+function applyTheme(on) {
+  document.documentElement.classList.toggle('xmas', on);
+  $('theme-btn').textContent = 'Christmas look: ' + (on ? 'on' : 'off');
+  const snow = $('snow');
+  if (on && !snow.children.length) {
+    snow.innerHTML = Array.from({length: 36}, () => {
+      const size = 8 + Math.random() * 14, dur = 9 + Math.random() * 12;
+      return `<i style="left:${Math.random() * 100}%;font-size:${size}px;--dx:${(Math.random() * 120 - 60).toFixed(0)}px;animation-duration:${dur.toFixed(1)}s;animation-delay:-${(Math.random() * dur).toFixed(1)}s">❄</i>`;
+    }).join('');
+  }
+}
+applyTheme(store.get('bz-theme', 'xmas') === 'xmas');
+$('theme-btn').onclick = () => { const on = !document.documentElement.classList.contains('xmas'); store.set('bz-theme', on ? 'xmas' : 'classic'); applyTheme(on); };
 
 /* ---------------- sample quiz ---------------- */
 const SAMPLE = [
