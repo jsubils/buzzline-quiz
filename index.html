@@ -14,6 +14,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.08;margin:0 0 .4em}
@@ -116,6 +117,15 @@ textarea{resize:vertical}
 @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(360deg)}}
 .theme-btn{margin-top:22px;font-size:15px;min-height:40px;padding:6px 14px}
 @media(prefers-reduced-motion:reduce){#snow{display:none}}
+/* avatars */
+.av{display:inline-block;vertical-align:middle;flex:none}
+.avp{display:flex;align-items:center;gap:8px;margin-top:8px}
+.avp span{flex:1;text-align:center;font-weight:600}
+.avp .arr{min-height:44px;width:52px;padding:0;font-size:26px;line-height:1;background:#e8eef5;color:#13243a}
+button.soft{background:#e8eef5;color:#13243a}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:4px 16px 4px 6px}
+.brow .av{margin:-6px 0}
+.pod .av{display:block;margin:0 auto 4px}
 .status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:999px;font-size:15px;display:none;z-index:9}
 .status.on{display:block}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:8}
@@ -145,14 +155,25 @@ textarea{resize:vertical}
     <input id="j-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="123456" required>
     <label for="j-name">Your nickname</label>
     <input id="j-name" maxlength="16" placeholder="Nickname" required>
-    <button type="submit" style="width:100%;margin-top:18px" id="j-btn">Join</button>
+    <div id="j-step2" hidden>
+      <h3 style="margin:18px 0 4px;text-align:center">Choose your Santa</h3>
+      <div id="av-preview" style="display:flex;justify-content:center"></div>
+      <div class="avp" data-k="h"><button type="button" class="arr" data-d="-1" aria-label="Previous hat">‹</button><span></span><button type="button" class="arr" data-d="1" aria-label="Next hat">›</button></div>
+      <div class="avp" data-k="g"><button type="button" class="arr" data-d="-1" aria-label="Previous glasses">‹</button><span></span><button type="button" class="arr" data-d="1" aria-label="Next glasses">›</button></div>
+      <div class="avp" data-k="c"><button type="button" class="arr" data-d="-1" aria-label="Previous color">‹</button><span></span><button type="button" class="arr" data-d="1" aria-label="Next color">›</button></div>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button type="button" class="small soft" id="av-back">Back</button>
+        <button type="button" class="small soft" id="av-rand">Surprise me</button>
+      </div>
+    </div>
+    <button type="submit" style="width:100%;margin-top:18px" id="j-btn">Next</button>
     <div class="err" id="j-err"></div>
   </form>
 </section>
 
 <!-- PLAYER: WAIT / ANSWER / RESULT -->
 <section class="view" id="v-play">
-  <div class="pbar"><span id="p-name"></span><span id="p-score">0 pts</span></div>
+  <div class="pbar"><span class="row" style="gap:8px"><span id="p-av" style="line-height:0"></span><span id="p-name"></span></span><span id="p-score">0 pts</span></div>
   <div id="p-body" class="grow" style="display:flex;flex-direction:column"></div>
 </section>
 
@@ -281,6 +302,46 @@ function status(msg, ms) {
   if (!msg) { s.classList.remove('on'); return; }
   s.textContent = msg; s.classList.add('on');
   if (ms) statusT = setTimeout(() => s.classList.remove('on'), ms);
+}
+
+/* ---------------- Santa avatars ---------------- */
+const HATS = ['Santa hat', 'Elf hat', 'Beanie', 'Top hat', 'Reindeer antlers'];
+const GLASSES = ['No glasses', 'Round glasses', 'Square glasses', 'Sunglasses', 'Star glasses'];
+const COLORS = [['Red', '#d62839'], ['Green', '#1f9a5a'], ['Blue', '#2b8fd6'], ['Purple', '#8a4fd1'], ['Gold', '#e0a91b'], ['Pink', '#e7559b'], ['Black', '#2b2b2b']];
+const OPTS = {h: HATS.length, g: GLASSES.length, c: COLORS.length};
+const ix = (v, n) => { v = Number(v); return Number.isInteger(v) && v >= 0 && v < n ? v : 0; };
+const normAv = a => ({h: ix(a && a.h, OPTS.h), g: ix(a && a.g, OPTS.g), c: ix(a && a.c, OPTS.c)});
+const randAv = () => ({h: Math.floor(Math.random() * OPTS.h), g: Math.floor(Math.random() * OPTS.g), c: Math.floor(Math.random() * OPTS.c)});
+function starPath(cx, cy, R, r) {
+  let d = '';
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (cx + q * Math.cos(a)).toFixed(1) + ' ' + (cy + q * Math.sin(a)).toFixed(1); }
+  return d + 'Z';
+}
+function avatar(a, size) {
+  a = normAv(a); const C = COLORS[a.c][1];
+  const hats = [
+    `<path d="M29 38C32 18 52 8 76 22L70 38Z" fill="${C}"/><circle cx="77" cy="22" r="6" fill="#fff"/><rect x="26" y="33" width="48" height="10" rx="5" fill="#fff"/>`,
+    `<path d="M30 38L45 6Q51 2 54 9L70 38Z" fill="${C}"/><circle cx="45" cy="6" r="4.5" fill="#f6c945" stroke="#b8860b"/><path d="M28 33h44v6l-5.5 4-5.5-4-5.5 4-5.5-4-5.5 4-5.5-4-5.5 4-5.5-4z" fill="#f6c945"/>`,
+    `<path d="M29 40Q29 13 50 13Q71 13 71 40Z" fill="${C}"/><path d="M31 27h38" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="11" r="6" fill="#fff"/><rect x="27" y="34" width="46" height="9" rx="3" fill="${C}" stroke="#fff" stroke-width="1.5"/>`,
+    `<rect x="34" y="7" width="32" height="29" rx="2" fill="#262626"/><rect x="34" y="27" width="32" height="6" fill="${C}"/><rect x="23" y="34" width="54" height="6" rx="3" fill="#262626"/>`,
+    `<path d="M34 34L27 14M30 22L20 19M28 17L31 6M66 34L73 14M70 22L80 19M72 17L69 6" stroke="#8b5a2b" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M30 41Q50 24 70 41" stroke="${C}" stroke-width="6" fill="none" stroke-linecap="round"/>`
+  ];
+  const glasses = [
+    '',
+    `<g fill="#ffffff55" stroke="#333" stroke-width="2"><circle cx="43" cy="50" r="6"/><circle cx="57" cy="50" r="6"/><path d="M49 50h2"/></g>`,
+    `<g fill="#ffffff55" stroke="#333" stroke-width="2"><rect x="36" y="45" width="13" height="10" rx="1.5"/><rect x="51" y="45" width="13" height="10" rx="1.5"/><path d="M49 49h2"/></g>`,
+    `<g fill="#1b1b1b" stroke="#1b1b1b" stroke-width="2"><rect x="35" y="45" width="14" height="10" rx="4"/><rect x="51" y="45" width="14" height="10" rx="4"/><path d="M49 48h2"/></g>`,
+    `<g fill="#f6c945" stroke="#b8860b" stroke-width="1"><path d="${starPath(42.5, 50, 8, 3.6)}"/><path d="${starPath(57.5, 50, 8, 3.6)}"/></g>`
+  ];
+  const nose = a.h === 4 ? '<circle cx="50" cy="58" r="4.6" fill="#e0242f"/>' : '<circle cx="50" cy="58" r="3.4" fill="#e88f86"/>';
+  return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${HATS[a.h]}, ${GLASSES[a.g].toLowerCase()}, ${COLORS[a.c][0].toLowerCase()}">
+    <path d="M14 100Q14 80 50 78Q86 80 86 100Z" fill="${C}"/><rect x="45" y="80" width="10" height="20" fill="#fff"/>
+    <circle cx="50" cy="52" r="20" fill="#f5cfae"/>
+    <path d="M30 54Q30 88 50 91Q70 88 70 54Q66 67 50 67Q34 67 30 54Z" fill="#fff" stroke="#e3e3e3"/>
+    <circle cx="38" cy="58" r="3" fill="#f3a59a" opacity=".7"/><circle cx="62" cy="58" r="3" fill="#f3a59a" opacity=".7"/>
+    <circle cx="43" cy="50" r="2.2" fill="#2b2b2b"/><circle cx="57" cy="50" r="2.2" fill="#2b2b2b"/>
+    <path d="M50 62Q42 57 36 63Q43 67 50 63Q57 67 64 63Q58 57 50 62Z" fill="#fff" stroke="#ddd"/>
+    ${nose}${hats[a.h]}${glasses[a.g]}</svg>`;
 }
 
 /* ---------------- Christmas look (saved per browser, on by default) ---------------- */
@@ -483,7 +544,7 @@ function onHostData(conn, d) {
       H.players.set(id, p);
     }
     if (p.conn && p.conn !== conn) try { p.conn.close(); } catch {}
-    p.conn = conn;
+    p.conn = conn; p.av = normAv(d.av);
     sendState(p);
     renderLobbyPlayers(); updateCount();
   }
@@ -518,7 +579,7 @@ function renderLobby() {
 }
 function renderLobbyPlayers() {
   const ps = [...H.players.values()];
-  $('l-players').innerHTML = ps.map(p => `<span class="chip" style="${p.conn ? '' : 'opacity:.4'}">${esc(p.name)}</span>`).join('');
+  $('l-players').innerHTML = ps.map(p => `<span class="chip" style="${p.conn ? '' : 'opacity:.4'}">${avatar(p.av, 44)}${esc(p.name)}</span>`).join('');
   $('l-empty').style.display = ps.length ? 'none' : '';
   const n = ps.filter(p => p.conn).length;
   $('l-n').textContent = n + (n === 1 ? ' player' : ' players');
@@ -596,7 +657,7 @@ function reveal() {
 function showBoard() {
   H.phase = 'board';
   $('b-title').textContent = 'Scoreboard'; $('b-podium').style.display = 'none';
-  $('b-list').innerHTML = ranking().slice(0, 5).map((p, i) => `<div class="brow"><span>${i + 1}</span><span>${esc(p.name)}</span>${p.gain ? `<span class="gain">+${p.gain}</span>` : ''}<span class="pts">${p.score}</span></div>`).join('');
+  $('b-list').innerHTML = ranking().slice(0, 5).map((p, i) => `<div class="brow"><span>${i + 1}</span>${avatar(p.av, 44)}<span>${esc(p.name)}</span>${p.gain ? `<span class="gain">+${p.gain}</span>` : ''}<span class="pts">${p.score}</span></div>`).join('');
   $('b-next').style.display = ''; $('b-next').textContent = H.qi + 1 >= H.qs.length ? 'Final results' : 'Next question';
   $('b-end').textContent = 'End game';
   show('v-board'); broadcast();
@@ -608,8 +669,8 @@ function finish() {
   $('b-title').textContent = 'Final results';
   const order = [1, 0, 2], heights = [180, 130, 100], colors = ['var(--accent)', '#d9e2ec', '#e6a36b'];
   $('b-podium').style.display = '';
-  $('b-podium').innerHTML = order.filter(i => r[i]).map(i => `<div class="pod"><div class="nm">${esc(r[i].name)}</div><div class="muted">${r[i].score} pts</div><div class="blk" style="height:${heights[i]}px;background:${colors[i]}">${i + 1}</div></div>`).join('');
-  $('b-list').innerHTML = r.slice(3, 10).map((p, i) => `<div class="brow"><span>${i + 4}</span><span>${esc(p.name)}</span><span class="pts">${p.score}</span></div>`).join('');
+  $('b-podium').innerHTML = order.filter(i => r[i]).map(i => `<div class="pod">${avatar(r[i].av, i ? 72 : 96)}<div class="nm">${esc(r[i].name)}</div><div class="muted">${r[i].score} pts</div><div class="blk" style="height:${heights[i]}px;background:${colors[i]}">${i + 1}</div></div>`).join('');
+  $('b-list').innerHTML = r.slice(3, 10).map((p, i) => `<div class="brow"><span>${i + 4}</span>${avatar(p.av, 44)}<span>${esc(p.name)}</span><span class="pts">${p.score}</span></div>`).join('');
   $('b-next').style.display = ''; $('b-next').textContent = 'Play again';
   $('b-end').textContent = 'Edit questions';
   show('v-board'); broadcast();
@@ -639,19 +700,39 @@ $('join-form').addEventListener('submit', e => {
   $('j-err').textContent = '';
   if (code.length !== 6) { $('j-err').textContent = 'The code has 6 digits.'; return; }
   if (!name) { $('j-err').textContent = 'Type a nickname.'; return; }
+  if ($('j-step2').hidden) { setStep(2); return; }
   P.code = code; P.name = name; P.joined = false;
-  store.set('bz-player', {name});
+  store.set('bz-player', {name, av: P.av});
   $('j-btn').disabled = true; $('j-btn').textContent = 'Connecting…';
   connectPlayer();
 });
+
+P.av = saved.av ? normAv(saved.av) : randAv();
+function renderPicker() {
+  $('av-preview').innerHTML = avatar(P.av, 130);
+  const label = {h: HATS[P.av.h], g: GLASSES[P.av.g], c: COLORS[P.av.c][0]};
+  document.querySelectorAll('.avp').forEach(r => r.querySelector('span').textContent = label[r.dataset.k]);
+}
+function setStep(n) {
+  $('j-step2').hidden = n !== 2;
+  $('j-code').closest('form').querySelectorAll('#j-code,#j-name,label').forEach(el => el.hidden = n === 2);
+  $('j-btn').textContent = n === 2 ? 'Join' : 'Next';
+  if (n === 2) renderPicker();
+}
+document.querySelectorAll('.avp .arr').forEach(b => b.onclick = () => {
+  const k = b.closest('.avp').dataset.k, n = OPTS[k];
+  P.av[k] = (P.av[k] + +b.dataset.d + n) % n; renderPicker();
+});
+$('av-rand').onclick = () => { P.av = randAv(); renderPicker(); };
+$('av-back').onclick = () => { $('j-err').textContent = ''; setStep(1); };
 
 function connectPlayer() {
   clearTimeout(P.retry);
   const go = () => {
     const conn = P.peer.connect(PREFIX + P.code, {reliable: true});
     P.conn = conn;
-    const failT = setTimeout(() => { if (!conn.open) onFail('Could not reach the game. Check the code.'); }, 12000);
-    conn.on('open', () => { clearTimeout(failT); status(''); conn.send({t: 'join', id: P.id, name: P.name}); });
+    const failT = setTimeout(() => { if (!conn.open) onFail('Could not reach the game. Check the code.', true); }, 12000);
+    conn.on('open', () => { clearTimeout(failT); status(''); conn.send({t: 'join', id: P.id, name: P.name, av: P.av}); });
     conn.on('data', onPlayerData);
     conn.on('close', () => { if (P.conn === conn) lost(); });
     conn.on('error', () => {});
@@ -661,14 +742,15 @@ function connectPlayer() {
   P.peer = new Peer(peerOpts);
   P.peer.on('open', go);
   P.peer.on('error', err => {
-    if (err.type === 'peer-unavailable') onFail(P.joined ? null : 'No game with that code. Check the code on the big screen.');
+    if (err.type === 'peer-unavailable') onFail(P.joined ? null : 'No game with that code. Check the code on the big screen.', true);
     else onFail(P.joined ? null : 'Connection problem (' + err.type + '). Try again.');
   });
   P.peer.on('disconnected', () => { if (!P.peer.destroyed) setTimeout(() => { try { P.peer.reconnect(); } catch {} }, 1500); });
 }
-function onFail(msg) {
+function onFail(msg, back) {
   if (P.joined) { lost(); return; }
   $('j-btn').disabled = false; $('j-btn').textContent = 'Join';
+  if (back) setStep(1);
   if (msg) $('j-err').textContent = msg;
 }
 function lost() {
@@ -680,7 +762,7 @@ function lost() {
 
 function onPlayerData(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'error') { P.joined = false; try { P.conn.close(); } catch {} onFail(d.msg); show('v-join'); return; }
+  if (d.t === 'error') { P.joined = false; try { P.conn.close(); } catch {} onFail(d.msg); setStep(1); show('v-join'); return; }
   if (d.t === 'state') {
     P.joined = true; status('');
     $('j-btn').disabled = false; $('j-btn').textContent = 'Join';
@@ -692,12 +774,12 @@ let pTick = null;
 function renderPlayer() {
   const s = P.st, body = $('p-body');
   show('v-play');
-  $('p-name').textContent = s.name; $('p-score').textContent = s.score + ' pts';
+  $('p-name').textContent = s.name; $('p-av').innerHTML = avatar(P.av, 36); $('p-score').textContent = s.score + ' pts';
   document.body.style.background = '';
   clearInterval(pTick);
   if (s.phase === 'lobby') {
     body.className = 'grow center'; body.style.display = 'flex';
-    body.innerHTML = `<div class="big">You're in!</div><p class="muted" style="font-size:20px">See your name on the big screen? Wait for the host to start.</p>`;
+    body.innerHTML = `${avatar(P.av, 150)}<div class="big">You're in!</div><p class="muted" style="font-size:20px">See your name on the big screen? Wait for the host to start.</p>`;
   } else if (s.phase === 'question' && s.answer === null && P.sent !== s.qi) {
     body.className = 'grow';
     body.innerHTML = `<div class="pq">${esc(s.q)}</div><div class="muted" style="text-align:center;margin-bottom:10px"><span id="p-left"></span></div>
@@ -728,7 +810,7 @@ function renderPlayer() {
   } else if (s.phase === 'end') {
     body.className = 'grow center';
     const medal = s.rank === 1 ? 'You won!' : s.rank <= 3 ? 'On the podium!' : 'Well played!';
-    body.innerHTML = `<div class="big">${medal}</div><p style="font-size:24px;font-weight:600">Place ${s.rank} of ${s.of}</p><p style="font-size:20px">${s.score} points</p>`;
+    body.innerHTML = `${avatar(P.av, 130)}<div class="big">${medal}</div><p style="font-size:24px;font-weight:600">Place ${s.rank} of ${s.of}</p><p style="font-size:20px">${s.score} points</p>`;
   }
 }
 function waitScreen(j, s) {
